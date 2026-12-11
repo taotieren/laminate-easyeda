@@ -49,6 +49,18 @@ impl EdaBackend for EasyedaFileBackend {
                     .map_err(|err| EdaError::Backend(err.to_string()))?;
                 Ok(CommandResult { data })
             }
+            Command::NetlistDiff { schematic, pcb } => {
+                let schematic_netlist = crate::parser::parse_eprj3_netlist(schematic)?;
+                let pcb_netlist = crate::parser::parse_epcb2_netlist(pcb)?;
+                let diff = laminate_core::netlist_diff::diff_netlists(
+                    &schematic_netlist,
+                    &pcb_netlist,
+                )
+                .map_err(|err| EdaError::Backend(err.to_string()))?;
+                let data = serde_json::to_value(diff)
+                    .map_err(|err| EdaError::Backend(err.to_string()))?;
+                Ok(CommandResult { data })
+            }
         }
     }
 }
