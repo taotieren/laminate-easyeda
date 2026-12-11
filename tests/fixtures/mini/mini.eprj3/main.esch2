@@ -1,3 +1,4 @@
+{"type":"DOCHEAD"}||{"docType":"SCH_PAGE","uuid":"mini"}|
 {"type":"COMPONENT","id":"c1"}||{"x":10.0,"y":20.0}|
 {"type":"COMPONENT","id":"c2"}||{"x":30.0,"y":40.0}|
 {"type":"ATTR","id":"a1"}||{"key":"Designator","value":"U1","parentId":"c2"}|

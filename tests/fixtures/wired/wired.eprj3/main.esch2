@@ -1,0 +1,25 @@
+{"type":"DOCHEAD"}||{"docType":"SYMBOL","uuid":"sym-res"}|
+{"type":"PIN","id":"p1"}||{"x":-20,"y":0,"length":10,"rotation":180}|
+{"type":"PIN","id":"p2"}||{"x":20,"y":0,"length":10,"rotation":0}|
+{"type":"ATTR","id":"a1"}||{"parentId":"p1","key":"Pin Number","value":"1"}|
+{"type":"ATTR","id":"a2"}||{"parentId":"p2","key":"Pin Number","value":"2"}|
+{"type":"DOCHEAD"}||{"docType":"SYMBOL","uuid":"sym-vcc"}|
+{"type":"PIN","id":"pv"}||{"x":0,"y":0,"length":5,"rotation":90}|
+{"type":"ATTR","id":"av"}||{"parentId":"pv","key":"Pin Number","value":"1"}|
+{"type":"DOCHEAD"}||{"docType":"SYMBOL","uuid":"sym-gnd"}|
+{"type":"PIN","id":"pg"}||{"x":0,"y":0,"length":5,"rotation":270}|
+{"type":"ATTR","id":"ag"}||{"parentId":"pg","key":"Pin Number","value":"1"}|
+{"type":"DOCHEAD"}||{"docType":"SCH_PAGE","uuid":"page1"}|
+{"type":"COMPONENT","id":"R1"}||{"x":100,"y":100,"rotation":90,"isMirror":false}|
+{"type":"ATTR","id":"s1"}||{"parentId":"R1","key":"Symbol","value":"sym-res"}|
+{"type":"ATTR","id":"d1"}||{"parentId":"R1","key":"Designator","value":"R1"}|
+{"type":"COMPONENT","id":"VCC"}||{"x":100,"y":60,"rotation":0,"isMirror":false}|
+{"type":"ATTR","id":"s2"}||{"parentId":"VCC","key":"Symbol","value":"sym-vcc"}|
+{"type":"ATTR","id":"d2"}||{"parentId":"VCC","key":"Designator","value":"VCC"}|
+{"type":"ATTR","id":"n1"}||{"parentId":"VCC","key":"Global Net Name","value":"VCC"}|
+{"type":"COMPONENT","id":"GND"}||{"x":100,"y":140,"rotation":0,"isMirror":false}|
+{"type":"ATTR","id":"s3"}||{"parentId":"GND","key":"Symbol","value":"sym-gnd"}|
+{"type":"ATTR","id":"d3"}||{"parentId":"GND","key":"Designator","value":"GND"}|
+{"type":"ATTR","id":"n2"}||{"parentId":"GND","key":"Global Net Name","value":"GND"}|
+{"type":"LINE","id":"l1"}||{"startX":100,"startY":60,"endX":100,"endY":80,"lineGroup":"w1"}|
+{"type":"LINE","id":"l2"}||{"startX":100,"startY":120,"endX":100,"endY":140,"lineGroup":"w2"}|
