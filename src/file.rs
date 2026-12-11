@@ -37,9 +37,12 @@ impl EdaBackend for EasyedaFileBackend {
                     }),
                 })
             }
-            Command::NetlistExport { .. } => Err(EdaError::Unsupported(
-                "netlist export is not implemented yet".into(),
-            )),
+            Command::NetlistExport { path } => {
+                let netlist = crate::parser::parse_eprj3_netlist(path)?;
+                let data = serde_json::to_value(netlist)
+                    .map_err(|err| EdaError::Backend(err.to_string()))?;
+                Ok(CommandResult { data })
+            }
         }
     }
 }

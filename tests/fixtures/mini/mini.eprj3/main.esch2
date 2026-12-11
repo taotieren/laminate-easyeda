@@ -1,0 +1,6 @@
+{"type":"COMPONENT","id":"c1"}||{"x":10.0,"y":20.0}|
+{"type":"COMPONENT","id":"c2"}||{"x":30.0,"y":40.0}|
+{"type":"ATTR","id":"a1"}||{"key":"Designator","value":"U1","parentId":"c2"}|
+{"type":"ATTR","id":"a2"}||{"key":"Designator","value":"R1","parentId":"c1"}|
+{"type":"ATTR","id":"a3"}||{"key":"Global Net Name","value":"VCC"}|
+{"type":"ATTR","id":"a4"}||{"key":"Global Net Name","value":"GND"}|
