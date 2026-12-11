@@ -43,6 +43,12 @@ impl EdaBackend for EasyedaFileBackend {
                     .map_err(|err| EdaError::Backend(err.to_string()))?;
                 Ok(CommandResult { data })
             }
+            Command::PcbNetlistExport { path } => {
+                let netlist = crate::parser::parse_epcb2_netlist(path)?;
+                let data = serde_json::to_value(netlist)
+                    .map_err(|err| EdaError::Backend(err.to_string()))?;
+                Ok(CommandResult { data })
+            }
         }
     }
 }

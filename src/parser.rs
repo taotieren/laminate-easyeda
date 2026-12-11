@@ -353,7 +353,11 @@ fn build_netlist(document: &Document, source: String) -> Netlist {
             .and_then(|uuid| document.symbols.get(uuid))
         {
             for (number, x, y) in absolute_pins(component, symbol) {
-                pins.push(NetlistPinDef { number: number.clone(), x, y });
+                pins.push(NetlistPinDef {
+                    number: number.clone(),
+                    x: Some(x),
+                    y: Some(y),
+                });
                 if let Some(&index) = point_index.get(&point_key(x, y)) {
                     let root = uf.find(index);
                     pin_roots.entry(root).or_default().push(NetlistPinRef {
@@ -449,6 +453,207 @@ fn build_netlist(document: &Document, source: String) -> Netlist {
     netlist
 }
 
+struct PcbComponent {
+    reference: Option<String>,
+    x: Option<f64>,
+    y: Option<f64>,
+}
+
+#[derive(Default)]
+struct PcbDocument {
+    components: HashMap<String, PcbComponent>,
+    pad_nets: Vec<(String, String, String)>,
+    nets: HashSet<String>,
+}
+
+fn collect_epcb2(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), EdaError> {
+    let entries = fs::read_dir(dir).map_err(|err| EdaError::Backend(err.to_string()))?;
+    for entry in entries {
+        let entry = entry.map_err(|err| EdaError::Backend(err.to_string()))?;
+        let path = entry.path();
+        if path.is_dir() {
+            collect_epcb2(&path, out)?;
+        } else if path.extension().and_then(|ext| ext.to_str()) == Some("epcb2") {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+fn array_id(id: &str) -> Option<Vec<String>> {
+    let value: Value = serde_json::from_str(id).ok()?;
+    let items = value.as_array()?;
+    Some(
+        items
+            .iter()
+            .map(|item| item.as_str().unwrap_or("").to_string())
+            .collect(),
+    )
+}
+
+fn parse_pcb_file(file: &Path, document: &mut PcbDocument, skipped: &mut usize) -> Result<(), EdaError> {
+    let text = fs::read_to_string(file).map_err(|err| EdaError::Backend(err.to_string()))?;
+    let mut section = String::new();
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let Some((meta, payload)) = parse_document_line(line) else {
+            *skipped += 1;
+            continue;
+        };
+        let kind = meta.get("type").and_then(Value::as_str).unwrap_or("");
+        if kind == "DOCHEAD" {
+            section = payload
+                .get("docType")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            continue;
+        }
+        if section != "PCB" {
+            continue;
+        }
+        match kind {
+            "NET" => {
+                let Some(id) = meta.get("id").and_then(Value::as_str) else {
+                    continue;
+                };
+                let Some(parts) = array_id(id) else {
+                    continue;
+                };
+                if parts.len() >= 2 && !parts[1].is_empty() {
+                    document.nets.insert(parts[1].clone());
+                }
+            }
+            "COMPONENT" => {
+                let Some(id) = meta.get("id").and_then(Value::as_str) else {
+                    continue;
+                };
+                document.components.insert(
+                    id.to_string(),
+                    PcbComponent {
+                        reference: None,
+                        x: payload.get("x").and_then(Value::as_f64),
+                        y: payload.get("y").and_then(Value::as_f64),
+                    },
+                );
+            }
+            "ATTR" => {
+                let key = payload.get("key").and_then(Value::as_str).unwrap_or("");
+                let value = payload.get("value").and_then(Value::as_str).unwrap_or("");
+                let parent = payload.get("parentId").and_then(Value::as_str).unwrap_or("");
+                if key == "Designator" && !value.is_empty() {
+                    if let Some(component) = document.components.get_mut(parent) {
+                        component.reference = Some(value.to_string());
+                    }
+                }
+            }
+            "PAD_NET" => {
+                let Some(id) = meta.get("id").and_then(Value::as_str) else {
+                    continue;
+                };
+                let Some(parts) = array_id(id) else {
+                    continue;
+                };
+                if parts.len() < 4 {
+                    continue;
+                }
+                let net = payload.get("padNet").and_then(Value::as_str).unwrap_or("");
+                if net.is_empty() || parts[1].is_empty() || parts[2].is_empty() {
+                    continue;
+                }
+                document
+                    .nets
+                    .insert(net.to_string());
+                document.pad_nets.push((
+                    parts[1].clone(),
+                    parts[2].clone(),
+                    net.to_string(),
+                ));
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Extracts a netlist from PCB documents. Unlike schematics, PCB files carry
+/// explicit `PAD_NET` records, so no geometric inference is required.
+pub fn parse_epcb2_netlist(path: &str) -> Result<Netlist, EdaError> {
+    let root = fs::canonicalize(path).map_err(|err| EdaError::Backend(err.to_string()))?;
+    let mut files = Vec::new();
+    if root.is_file() {
+        files.push(root.clone());
+    } else {
+        collect_epcb2(&root, &mut files)?;
+    }
+    files.sort();
+
+    let mut document = PcbDocument::default();
+    let mut skipped = 0usize;
+    for file in &files {
+        parse_pcb_file(file, &mut document, &mut skipped)?;
+    }
+
+    let mut netlist = Netlist::new(root.to_string_lossy().to_string());
+    for name in &document.nets {
+        netlist.add_net(name);
+    }
+    for (id, component) in &document.components {
+        netlist.add_component(NetlistComponent {
+            id: id.clone(),
+            reference: component.reference.clone(),
+            x: component.x,
+            y: component.y,
+            pins: Vec::new(),
+        });
+    }
+    for (component_id, pin, net) in &document.pad_nets {
+        if let Some(component) = netlist.components.iter_mut().find(|item| item.id == *component_id) {
+            if !component.pins.iter().any(|item| item.number == *pin) {
+                component.pins.push(NetlistPinDef {
+                    number: pin.clone(),
+                    x: None,
+                    y: None,
+                });
+            }
+        }
+        if !netlist.nets.iter().any(|item| item.name == *net) {
+            netlist.add_net(net);
+        }
+        if let Err(err) = netlist.connect_pin(
+            net,
+            NetlistPinRef {
+                component: component_id.clone(),
+                pin: pin.clone(),
+            },
+        ) {
+            netlist.warn(format!("invalid pad net: {err}"));
+        }
+    }
+
+    netlist.components.sort_by(|a, b| {
+        a.reference
+            .cmp(&b.reference)
+            .then_with(|| a.id.cmp(&b.id))
+    });
+    for net in &mut netlist.nets {
+        net.pins.sort_by(|a, b| a.component.cmp(&b.component).then_with(|| a.pin.cmp(&b.pin)));
+    }
+    netlist.nets.sort_by(|a, b| a.name.cmp(&b.name));
+    if files.is_empty() {
+        netlist.warn("no .epcb2 files found");
+    }
+    if skipped > 0 {
+        netlist.warn(format!("skipped {skipped} malformed lines"));
+    }
+    if let Err(err) = validate_netlist(&netlist) {
+        netlist.warn(format!("invariant violation: {err}"));
+    }
+    Ok(netlist)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -481,7 +686,7 @@ mod tests {
             .unwrap();
         assert_eq!(resistor.pins.len(), 2);
         assert_eq!(resistor.pins[0].number, "1");
-        assert_eq!(resistor.pins[0].y, 80.0);
+        assert_eq!(resistor.pins[0].y, Some(80.0));
 
         let gnd = netlist.nets.iter().find(|net| net.name == "GND").unwrap();
         let vcc = netlist.nets.iter().find(|net| net.name == "VCC").unwrap();
@@ -499,5 +704,28 @@ mod tests {
         assert_eq!(transform_pin(20.0, 0.0, 90, false), (0.0, 20.0));
         assert_eq!(transform_pin(20.0, 0.0, 180, false), (-20.0, 0.0));
         assert_eq!(transform_pin(20.0, 0.0, 0, true), (-20.0, 0.0));
+    }
+
+    #[test]
+    fn extracts_pcb_pad_nets() {
+        let netlist = parse_epcb2_netlist(&fixture("pcb/pcb.epcb2")).unwrap();
+        assert_eq!(netlist.components.len(), 2);
+        assert_eq!(netlist.nets.len(), 2);
+        assert!(netlist.nets.iter().all(|net| net.name != "WRONG"));
+
+        let c1 = netlist.components.iter().find(|item| item.id == "c1").unwrap();
+        assert_eq!(c1.reference.as_deref(), Some("R1"));
+        assert_eq!(c1.pins.len(), 2);
+        assert!(c1.pins.iter().all(|pin| pin.x.is_none() && pin.y.is_none()));
+
+        let gnd = netlist.nets.iter().find(|net| net.name == "GND").unwrap();
+        assert_eq!(gnd.pins.len(), 2);
+        assert_eq!(gnd.pins[0].component, "c1");
+        assert_eq!(gnd.pins[0].pin, "1");
+        let vcc = netlist.nets.iter().find(|net| net.name == "VCC").unwrap();
+        assert_eq!(vcc.pins.len(), 2);
+        assert_eq!(vcc.pins[1].component, "c2");
+        assert_eq!(vcc.pins[1].pin, "1");
+        assert!(netlist.warnings.is_empty(), "{:?}", netlist.warnings);
     }
 }

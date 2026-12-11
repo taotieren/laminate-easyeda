@@ -1,0 +1,14 @@
+{"type":"DOCHEAD"}||{"docType":"FOOTPRINT","uuid":"fp1"}|
+{"type":"PAD","id":"e1"}||{"netName":"","num":"1","centerX":0,"centerY":0}|
+{"type":"NET","id":"[\"NET\",\"WRONG\"]"}||{}|
+{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"pcb1"}|
+{"type":"NET","id":"[\"NET\",\"VCC\"]"}||{"netType":null}|
+{"type":"NET","id":"[\"NET\",\"GND\"]"}||{"netType":null}|
+{"type":"PAD_NET","id":"[\"PAD_NET\",\"c1\",\"1\",\"e1\"]"}||{"padNet":"GND"}|
+{"type":"PAD_NET","id":"[\"PAD_NET\",\"c1\",\"2\",\"e2\"]"}||{"padNet":"VCC"}|
+{"type":"PAD_NET","id":"[\"PAD_NET\",\"c2\",\"1\",\"e1\"]"}||{"padNet":"VCC"}|
+{"type":"PAD_NET","id":"[\"PAD_NET\",\"c2\",\"2\",\"e2\"]"}||{"padNet":"GND"}|
+{"type":"COMPONENT","id":"c1"}||{"x":100,"y":100,"angle":90}|
+{"type":"ATTR","id":"a1"}||{"parentId":"c1","key":"Designator","value":"R1"}|
+{"type":"COMPONENT","id":"c2"}||{"x":200,"y":100,"angle":0}|
+{"type":"ATTR","id":"a2"}||{"parentId":"c2","key":"Designator","value":"C1"}|
