@@ -7,3 +7,4 @@ description = "EasyEDA/LCEDA adapters for Laminate"
 
 [dependencies]
 laminate-core = { path = "../laminate-core" }
+serde_json = "1"
